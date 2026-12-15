@@ -1,0 +1,63 @@
+# puku-cli-tool-barriers
+
+QA notes and evidence for **Puku CLI v1.8.70-staging-3**, tool-subprocess memory cgroup (issue **#558**).
+
+- **Tested:** December 14–15, 2026
+- **Host:** Kali Linux (native, not WSL), kernel 7.2.15, 7.1 GiB RAM, 7.3 GiB swap, cgroup v2
+- **Guide followed:** "QA: Memory cgroup (issue #558)", sections A–L
+
+## Overall result: PASS, with notes
+
+The tool cgroup `puku-tool-memory` is created and populated automatically, charges memory
+correctly, and kills the process (exit 137) when the cap is exceeded. Two behaviours need the
+team's attention (see [docs/findings.md](docs/findings.md)).
+
+| Section | What | Result |
+|---|---|---|
+| A | Host eligibility (cgroup v2 + delegation) | Pass (needed a delegated `systemd-run` scope) |
+| B | Shell and nested shell inside `puku-tool-memory` | Pass |
+| C | `memory.current` is charged | Pass (8 KB → ~88 MB → 8 KB) |
+| D | Env modes: `512m`, `off`, unset, `default` | Pass (all four) |
+| E | OOM under a 32m cap | Pass with swap off; **no kill with swap on** |
+| F | Missing LSP/MCP binary | F2 pass (~1 s, ENOENT); F1 N/A |
+| G | LSP happy path | N/A (no LSP plugin installed) |
+| H | MCP stdio happy path | Pass |
+| I | Search/Grep regression | Pass |
+| J | False "memory limit" messages | J1 pass; J2 partial (see findings) |
+| K | Other platforms | N/A (Linux only) |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| [docs/stages.md](docs/stages.md) | Stage-by-stage notes: what I ran, what I saw |
+| [docs/findings.md](docs/findings.md) | Issues, observations and caveats |
+| [report/Puku-CLI-QA-Report.pdf](report/Puku-CLI-QA-Report.pdf) | PDF overview with screenshots |
+| [evidence/screenshots/](evidence/screenshots) | Terminal screenshots |
+| [evidence/logs/](evidence/logs) | Raw 1-second `memory.current` log for section C |
+| [scripts/](scripts) | Delegation probe, cgroup logger, delegated-shell setup |
+
+## Reproduce the core test (section C)
+
+Run each line on its own. See [scripts/setup_delegated_shell.md](scripts/setup_delegated_shell.md).
+
+```bash
+systemd-run --user --scope -p Delegate=yes -p MemoryMax=infinity bash
+python3 scripts/a2_probe.py          # RESULT: CAN_MIGRATE
+export PUKU_CLI_TOOL_MEMORY_LIMIT=512m
+puku-cli
+```
+
+In a second terminal, start `scripts/cgroup_logger.sh`, then ask puku-cli to run:
+
+```
+python3 -c "import time; b=bytearray(80*1024*1024); b[0]=1; time.sleep(120)"
+```
+
+`memory.current` should rise to about 88 MB and `cgroup.procs` should list the process.
+
+## How the testing was done
+
+Sections A–F2 and the interactive parts of B–E were run by hand in the terminal. Sections H, I and
+J were run non-interactively with `puku-cli -p` from inside delegated scopes, with the cap set.
+Where that differs from the guide (for example J2), it is noted in the stage notes.
