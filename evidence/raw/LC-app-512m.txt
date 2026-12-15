@@ -1,0 +1,7 @@
+id:      LC-app-512m
+command: scripts/in_context.sh app 512m scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only and nothing else: p=$(cut -d: -f3 /proc/self/cgroup); echo "cgroup=$p"; echo "memory.max=$(cat /sys/fs/cgroup$p/memory.max 2>&1)"
+exit:    0
+seconds: 6.20
+----- output -----
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+memory.max=536870912

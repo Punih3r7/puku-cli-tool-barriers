@@ -1,0 +1,8 @@
+id:      CS2-loose-B-1g
+command: scripts/in_context.sh deleg 1g scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only: p=$(cut -d: -f3 /proc/self/cgroup); echo "B_sees=$(cat /sys/fs/cgroup$p/memory.max)"
+exit:    0
+seconds: 5.73
+----- output -----
+```
+B_sees=1073741824
+```

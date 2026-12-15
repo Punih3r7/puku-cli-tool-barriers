@@ -1,0 +1,9 @@
+id: A3-debug-log-cgroup-lines
+source: puku-cli -p --debug-file, same prompt, two launch contexts; only the 'tool cgroup' lines are kept
+
+## delegated user scope, PUKU_CLI_TOOL_MEMORY_LIMIT=512m
+2026-12-15T19:00:11.094Z [DEBUG] tool cgroup: /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory limit=536870912 bytes
+2026-12-15T19:00:16.294Z [DEBUG] tool cgroup: pid 78918 is not in /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory (in /user.slice/user-1000.slice/user@1000.service/app.slice/run-p78769-i82123.scope); memory cap may not apply
+
+## plain login-session shell, PUKU_CLI_TOOL_MEMORY_LIMIT=512m
+2026-12-15T19:00:21.233Z [DEBUG] tool cgroup: disabled (EACCES: permission denied, mkdir '/sys/fs/cgroup/user.slice/user-1000.slice/puku-tool-memory')

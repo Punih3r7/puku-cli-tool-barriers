@@ -1,0 +1,6 @@
+id:      CS-sessionB-64m
+command: scripts/in_context.sh deleg 64m scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only: p=$(cut -d: -f3 /proc/self/cgroup); echo "B_sees=$(cat /sys/fs/cgroup$p/memory.max)"
+exit:    0
+seconds: 6.13
+----- output -----
+B_sees=67108864

@@ -1,0 +1,9 @@
+id:      CS2-strict-A-64m
+command: scripts/in_context.sh deleg 64m scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only: p=$(cut -d: -f3 /proc/self/cgroup); echo "A_start=$(cat /sys/fs/cgroup$p/memory.max)"; sleep 30; echo "A_end=$(cat /sys/fs/cgroup$p/memory.max)"
+exit:    0
+seconds: 36.18
+----- output -----
+```
+A_start=67108864
+A_end=1073741824
+```

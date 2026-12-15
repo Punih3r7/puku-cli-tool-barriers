@@ -1,0 +1,11 @@
+id:      J2-esc-cancel-run2
+command: scripts/j2_interactive.sh
+exit:    1
+seconds: 23.79
+----- output -----
+marker:            sleep 361
+sleep pid:         80308
+its cgroup:        /user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+message after Esc:  ╰─ Interrupted · What should puku-cli do instead?|
+leftover sleep:    []
+leftover wrapper:  []

@@ -1,0 +1,7 @@
+id:      F1-lsp-missing-binary
+command: /tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/run_lsp.sh 512m
+exit:    0
+seconds: 7.07
+----- output -----
+done
+lsp_recorded_cgroup=cat: /tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/plugins/mocklsp/lsp_cgroup.txt: No such file or directory

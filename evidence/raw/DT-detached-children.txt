@@ -1,0 +1,9 @@
+id:      DT-detached-children
+command: scripts/in_context.sh deleg 512m scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only: (setsid sleep 47 & nohup sleep 48 >/dev/null 2>&1 & sleep 1; for p in $(pgrep -f "^sleep 4[78]"); do echo "pid=$p $(tr "\0" " " </proc/$p/cmdline) cg=$(cut -d: -f3 /proc/$p/cgroup)"; done)
+exit:    0
+seconds: 7.32
+----- output -----
+```
+pid=76656 sleep 47  cg=/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+pid=76657 sleep 48  cg=/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+```

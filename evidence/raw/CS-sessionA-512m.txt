@@ -1,0 +1,7 @@
+id:      CS-sessionA-512m
+command: scripts/in_context.sh deleg 512m scripts/ask.sh Use the Bash tool to run exactly this one command, then reply with its raw output only: p=$(cut -d: -f3 /proc/self/cgroup); echo "A_start=$(cat /sys/fs/cgroup$p/memory.max)"; sleep 30; echo "A_end=$(cat /sys/fs/cgroup$p/memory.max)"
+exit:    0
+seconds: 35.88
+----- output -----
+A_start=536870912
+A_end=67108864

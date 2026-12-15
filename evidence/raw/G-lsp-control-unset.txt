@@ -1,0 +1,7 @@
+id:      G-lsp-control-unset
+command: /tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/run_lsp.sh unset
+exit:    0
+seconds: 7.97
+----- output -----
+done
+lsp_recorded_cgroup=0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-p77595-i79463.scope

@@ -1,0 +1,8 @@
+id: GR-count-mode-300-files
+note: fixture = 300 files each containing COUNT_ME_<n>; true file count = 300 (grep -rl). Two runs, output copied from the terminal.
+prompt: Use the Grep tool ... output_mode count, head_limit 0 ... how many FILES matched?
+
+run 1 -> **300** ; last raw line: Found 300 total occurrences across 300 files.
+run 2 -> **300** ; last raw line: Found 300 total occurrences across 300 files.
+
+result: off-by-one NOT reproduced at 300 files.

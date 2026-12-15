@@ -1,0 +1,10 @@
+id:      J2-sigint-edge-run1
+command: setsid -w scripts/j2_sigint.sh
+exit:    1
+seconds: 30.60
+----- output -----
+marker: sleep 258  sleep pid: 81112  cgroup: /user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+after SIGINT to the CLI -> leftover sleep: [81112]  leftover wrapper: [81092]
+  orphan 81112 parent=81092 cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+cut: /proc/81092/cgroup: No such file or directory
+  orphan 81092 parent= cgroup=

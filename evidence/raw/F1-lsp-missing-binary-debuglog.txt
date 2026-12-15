@@ -1,0 +1,9 @@
+id: F1-lsp-missing-binary-debuglog
+note: lines from the CLI debug log (--debug-file) for a plugin LSP whose command is /no/such/lsp-binary
+---- matching lines ----
+2026-12-15T18:59:17.011Z [DEBUG] Starting LSP server instance: plugin:mocklsp:mock
+2026-12-15T18:59:17.035Z [ERROR] Error: Error: LSP server plugin:mocklsp:mock failed to start: spawn /no/such/lsp-binary ENOENT — /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory: 1: exec: /no/such/lsp-binary: not found
+2026-12-15T18:59:17.038Z [ERROR] Error: Error: spawn /no/such/lsp-binary ENOENT — /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory: 1: exec: /no/such/lsp-binary: not found
+2026-12-15T18:59:17.039Z [ERROR] Error: Error: Failed to start LSP server for file /tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/proj/sample.mock: spawn /no/such/lsp-binary ENOENT — /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/
+2026-12-15T18:59:17.039Z [DEBUG] LSP: Failed to notify server of file change for /tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/proj/sample.mock: spawn /no/such/lsp-binary ENOENT — /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/ap
+2026-12-15T18:59:17.039Z [ERROR] Error: Error: spawn /no/such/lsp-binary ENOENT — /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory: 1: exec: /no/such/lsp-binary: not found

@@ -1,0 +1,6 @@
+id:      A2-probe-login
+command: scripts/in_context.sh login unset python3 scripts/a2_probe.py
+exit:    0
+seconds: 0.09
+----- output -----
+RESULT: NO_DELEGATION (mkdir denied: this shell's cgroup is not under a user-owned parent)

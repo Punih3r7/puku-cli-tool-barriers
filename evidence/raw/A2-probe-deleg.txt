@@ -1,0 +1,6 @@
+id:      A2-probe-deleg
+command: scripts/in_context.sh deleg unset python3 scripts/a2_probe.py
+exit:    0
+seconds: 0.18
+----- output -----
+RESULT: CAN_MIGRATE

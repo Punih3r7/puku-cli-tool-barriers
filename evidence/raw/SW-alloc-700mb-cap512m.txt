@@ -1,0 +1,14 @@
+id:      SW-alloc-700mb-cap512m
+command: scripts/in_context.sh deleg 512m scripts/ask.sh Use the Bash tool to run exactly: python3 /home/punisher/testing/Poridhi/PUKU/scripts/alloc_probe.py 700  -- then reply with its raw output only.
+exit:    0
+seconds: 8.55
+----- output -----
+```
+cgroup        : /user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory
+allocated_MiB : 700
+memory.max    : 536870912
+memory.current: 536813568
+memory.swap.current: 538791936
+memory.swap.max: max
+events        : low 0 high 0 max 2306 oom 1 oom_kill 1 oom_group_kill 0 sock_throttled 0
+```
