@@ -108,11 +108,14 @@ three files. 8.3 s vs 6.5 s, which is within model-latency noise on a single run
 ## Stage J: False "memory limit" messages
 
 - **J1:** `echo hello` → `hello`, `exit=0`, tool in `puku-tool-memory`, no memory-limit text. **Pass.**
-- **J2:** started `sleep 300` through the CLI and interrupted the CLI with SIGINT after 25 s.
-  No memory-limit or OOM message was shown and `oom_kill` did not change. However the
-  `sleep 300` processes and their bash wrappers **kept running** inside `puku-tool-memory`
-  after the CLI exited (killed manually). This used `-p` print mode, not the interactive Esc
-  cancel, so it still needs one interactive repeat.
+- **J2 (interactive, the guide's method):** ran the CLI in a terminal with the cap on, asked it to
+  run `sleep 300` (process confirmed in `puku-tool-memory`), then pressed **Esc**. The CLI showed
+  `Interrupted · What should puku-cli do instead?`, with no memory-limit or OOM wording. No
+  `sleep 300` remained, `cgroup.procs` was empty, and `oom_kill` stayed at 1 (the earlier kill from
+  stage E). **Pass.**
+- **J2 (edge case, `-p` print mode):** sending SIGINT to the whole CLI process while `sleep 300`
+  ran left the `sleep` processes and their bash wrappers running inside `puku-tool-memory` after
+  the CLI exited (killed manually). No false OOM message appeared. See findings.
 
 ## Stage K: Other platforms
 

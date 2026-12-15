@@ -14,14 +14,14 @@
 - **Question for the team:** should the cap also bound swap (`memory.swap.max`), or is
   swap-backed overflow intended?
 
-### 2. Tool processes can outlive the CLI after an interrupt (Low, needs confirming)
+### 2. Killing the whole CLI (SIGINT, `-p` mode) leaves tool processes running (Low)
 
-- `sleep 300` started through the Bash tool, CLI interrupted with SIGINT after 25 s.
+- `sleep 300` started through the Bash tool, then SIGINT sent to the `puku-cli -p` process after 25 s.
 - Two `sleep 300` processes with their `bash -c` wrappers were still running inside
-  `puku-tool-memory` afterwards.
-- **Caveat:** this was `puku-cli -p` + SIGINT, not the interactive Esc cancel from guide J2.
-  Needs one interactive repeat: run `sleep 300`, cancel from the UI, then
-  `pgrep -af 'sleep 300'`.
+  `puku-tool-memory` afterwards, until killed manually.
+- **Not reproduced with the guide's method:** the interactive Esc cancel leaves nothing behind
+  (verified with `pgrep` and an empty `cgroup.procs`). So this only affects killing the CLI itself,
+  not cancelling a command.
 
 ## Guide / documentation mismatches
 

@@ -42,7 +42,7 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <div><b>Repo:</b> puku-cli-tool-barriers</div>
 </div>
 
-<div class="verdict"><b>Overall: PASS with notes.</b> Tool processes are placed in <code>puku-tool-memory</code> automatically, their memory is charged to it, and exceeding the cap kills the process (exit 137). One behaviour with swap enabled and one cleanup question after an interrupt need the team's attention.</div>
+<div class="verdict"><b>Overall: PASS with notes.</b> Tool processes are placed in <code>puku-tool-memory</code> automatically, their memory is charged to it, and exceeding the cap kills the process (exit 137). One behaviour with swap enabled and one low-severity cleanup case (killing the whole CLI) need the team's attention.</div>
 
 <h2>1. Results at a glance</h2>
 <table>
@@ -56,7 +56,7 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <tr><td>G</td><td>LSP happy path</td><td class="na">N/A</td><td>no LSP plugin installed</td></tr>
 <tr><td>H</td><td>MCP stdio happy path</td><td class="pass">Pass</td><td>tool returned 42; server in cgroup</td></tr>
 <tr><td>I</td><td>Search / Grep regression</td><td class="pass">Pass</td><td>same 3 matches cap on vs off</td></tr>
-<tr><td>J</td><td>False &ldquo;memory limit&rdquo; messages</td><td class="warn">J1 pass, J2 partial</td><td>no false OOM text; orphans after SIGINT</td></tr>
+<tr><td>J</td><td>False &ldquo;memory limit&rdquo; messages</td><td class="pass">Pass</td><td>no false OOM text; Esc leaves no leftovers</td></tr>
 <tr><td>K</td><td>Other platforms</td><td class="na">N/A</td><td>Linux only</td></tr>
 </table>
 
@@ -117,12 +117,12 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <li><b>H:</b> a minimal stdio MCP server's <code>add</code> tool returned 42; the server process was in <code>puku-tool-memory</code>.</li>
 <li><b>I:</b> a search for <code>NEEDLE_FOUND</code> returned the same three files with the cap on and off.</li>
 <li><b>J1:</b> <code>echo hello</code> exited 0 with no memory-limit message.</li>
-<li><b>J2:</b> after interrupting the CLI during <code>sleep 300</code>, no false OOM message appeared and <code>oom_kill</code> did not change, but the <code>sleep</code> processes kept running (see finding 2).</li>
+<li><b>J2:</b> I pressed Esc while <code>sleep 300</code> ran in the interactive CLI. It showed &ldquo;Interrupted&rdquo; with no OOM wording, no <code>sleep</code> was left, <code>cgroup.procs</code> was empty and <code>oom_kill</code> did not change. Separately, sending SIGINT to the whole CLI in <code>-p</code> mode left the <code>sleep</code> processes running (finding 2).</li>
 </ul>
 
 <h2>3. Findings</h2>
 <div class="finding"><b>1. With swap enabled, a low cap does not kill the tool.</b> The cap limits resident memory only; the overflow (~177 MiB) was swapped out and <code>oom_kill</code> stayed 0. With swap off the same test gave exit 137. <i>Question:</i> should the cap also bound swap (<code>memory.swap.max</code>)?</div>
-<div class="finding"><b>2. Tool processes outlived the CLI after an interrupt (needs confirming).</b> Two <code>sleep 300</code> processes and their <code>bash -c</code> wrappers stayed in <code>puku-tool-memory</code> after the CLI was sent SIGINT. This used <code>-p</code> print mode, not the interactive Esc cancel, so it needs one interactive repeat.</div>
+<div class="finding"><b>2. Killing the whole CLI leaves tool processes running (Low).</b> Two <code>sleep 300</code> processes and their <code>bash -c</code> wrappers stayed in <code>puku-tool-memory</code> after SIGINT was sent to <code>puku-cli -p</code>. The interactive Esc cancel does not do this.</div>
 <h3>Guide and documentation notes</h3>
 <ul>
 <li>F1 asks for an LSP server in user/project settings, but the CLI reports LSP config is plugin-only.</li>

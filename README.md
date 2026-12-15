@@ -23,7 +23,7 @@ team's attention (see [docs/findings.md](docs/findings.md)).
 | G | LSP happy path | N/A (no LSP plugin installed) |
 | H | MCP stdio happy path | Pass |
 | I | Search/Grep regression | Pass |
-| J | False "memory limit" messages | J1 pass; J2 partial (see findings) |
+| J | False "memory limit" messages | Pass (J1, J2 via Esc); `-p` SIGINT edge case in findings |
 | K | Other platforms | N/A (Linux only) |
 
 ## Repository layout
@@ -63,8 +63,8 @@ python3 -c "import time; b=bytearray(80*1024*1024); b[0]=1; time.sleep(120)"
   counters, ENOENT messages, and the MCP tool result. Each is backed by a screenshot, log, or the
   exact command in [docs/stages.md](docs/stages.md).
 - **Inferred, not proven:** that swap absorbed the overflow when swap was on (supported by
-  `memory.swap.peak`, but I did not test alternative explanations); that the leftover `sleep`
-  processes would also survive an interactive cancel (not yet tested).
+  `memory.swap.peak`, but I did not test alternative explanations); the cause of the leftover `sleep`
+  processes after SIGINT (seen only when the whole CLI is killed; not seen with the Esc cancel).
 - **Single runs:** timing comparisons (section I) were one run each and are indicative only.
 
 ## Limits

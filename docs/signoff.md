@@ -18,10 +18,10 @@
 | G LSP happy | | | ✓ | no LSP plugin installed |
 | H MCP happy | ✓ | | | self-written minimal stdio server, run with `-p` |
 | I Search regression | ✓ | | | single run each; timing is indicative only |
-| J False OOM messaging | ✓ (J1) | | | J2 run with SIGINT in `-p` mode; orphans seen; needs interactive repeat |
+| J False OOM messaging | ✓ | | | J1 and J2 (interactive Esc). Separate edge case: SIGINT to the whole CLI in `-p` mode leaves orphans |
 | K Other platforms | | | ✓ | Linux only |
 
 **Notes / blockers:**
 - Finding 1: with swap on, a 32m cap does not kill the tool (`memory.swap.max` unlimited).
-- Finding 2: `sleep 300` processes survived a CLI interrupt (to be confirmed with the interactive cancel).
+- Finding 2 (Low): `sleep 300` processes survived SIGINT sent to the whole CLI in `-p` mode. Not seen with the interactive Esc cancel.
 - Transient `API Error 500` and a required `/login` during testing; unrelated to the feature.
