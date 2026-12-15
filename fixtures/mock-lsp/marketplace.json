@@ -1,0 +1,1 @@
+{ "name": "qa-mock", "owner": { "name": "qa" }, "plugins": [ { "name": "mocklsp", "source": "./plugins/mocklsp", "description": "mock language server" } ] }

@@ -1,0 +1,1 @@
+{ "mock": { "command": "python3", "args": ["/tmp/claude-1000/-home-punisher-testing-Poridhi/862665fc-5c7f-49ae-98e6-5e2108750d93/scratchpad/g_lsp/plugins/mocklsp/mock_lsp.py"], "extensionToLanguage": { ".mock": "mocklang" } } }

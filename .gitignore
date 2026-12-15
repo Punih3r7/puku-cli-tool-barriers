@@ -1,0 +1,4 @@
+*.pyc
+__pycache__/
+.puku-cli/
+.mcp.json
