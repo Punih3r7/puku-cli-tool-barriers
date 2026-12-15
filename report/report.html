@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Puku CLI v1.8.70-staging-3 QA Report</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+:root { --ink:#1b2430; --mute:#5b6675; --line:#d9dfe7; --accent:#1f5fbf; --pass:#1a7f4b; --warn:#b36b00; --na:#6b7280; --bg:#f5f7fa; }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.5 "DejaVu Sans", Arial, sans-serif; color: var(--ink); margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 4px; letter-spacing: -.3px; }
+h2 { font-size: 14pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--accent); break-after: avoid; }
+h3 { font-size: 11pt; margin: 14px 0 4px; break-after: avoid; }
+p { margin: 6px 0; }
+.sub { color: var(--mute); margin: 0 0 12px; }
+.meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-size: 9.5pt; }
+.meta b { color: var(--mute); font-weight: 600; }
+.verdict { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--pass); background: #eef8f2; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 8px 0; break-inside: avoid; }
+th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: var(--bg); }
+.pass { color: var(--pass); font-weight: 700; } .warn { color: var(--warn); font-weight: 700; } .na { color: var(--na); font-weight: 700; }
+code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; }
+code { background: var(--bg); padding: 1px 4px; border-radius: 3px; }
+pre { background: #101820; color: #e6edf3; padding: 8px 10px; border-radius: 5px; overflow: hidden; white-space: pre-wrap; word-break: break-all; }
+figure { margin: 10px 0; break-inside: avoid; }
+figure img { width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+figcaption { font-size: 9pt; color: var(--mute); margin-top: 3px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+ul { margin: 4px 0 4px 18px; padding: 0; } li { margin: 2px 0; }
+.finding { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 4px; padding: 6px 12px; margin: 8px 0; break-inside: avoid; }
+footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px solid var(--line); padding-top: 6px; }
+</style></head><body>
+
+<h1>Puku CLI v1.8.70-staging-3 &mdash; QA Report</h1>
+<p class="sub">Tool-subprocess memory cgroup &middot; issue #558 &middot; Tested December 14&ndash;15, 2026</p>
+
+<div class="meta">
+<div><b>Release:</b> 1.8.70-staging-3 (puku-cli)</div>
+<div><b>Guide:</b> QA: Memory cgroup (issue #558), sections A&ndash;L</div>
+<div><b>Host:</b> Kali Linux (native), kernel 7.2.15</div>
+<div><b>Memory:</b> 7.1 GiB RAM, 7.3 GiB swap</div>
+<div><b>Cgroups:</b> v2, delegated via <code>systemd-run --user --scope</code></div>
+<div><b>Repo:</b> puku-cli-tool-barriers</div>
+</div>
+
+<div class="verdict"><b>Overall: PASS with notes.</b> Tool processes are placed in <code>puku-tool-memory</code> automatically, their memory is charged to it, and exceeding the cap kills the process (exit 137). One behaviour with swap enabled and one cleanup question after an interrupt need the team's attention.</div>
+
+<h2>1. Results at a glance</h2>
+<table>
+<tr><th style="width:10%">Section</th><th style="width:34%">What was checked</th><th style="width:14%">Result</th><th>Evidence</th></tr>
+<tr><td>A</td><td>Host eligibility (cgroup v2, delegation)</td><td class="pass">Pass</td><td><code>cgroup2fs</code>; <code>CAN_MIGRATE</code> after a delegated scope</td></tr>
+<tr><td>B</td><td>Shell and nested shell in cgroup</td><td class="pass">Pass</td><td>both print <code>&hellip;/puku-tool-memory</code></td></tr>
+<tr><td>C</td><td><code>memory.current</code> charged</td><td class="pass">Pass</td><td>8 KB &rarr; 88.1 MB &rarr; 8 KB</td></tr>
+<tr><td>D</td><td>Env modes 512m / off / unset / default</td><td class="pass">Pass</td><td>capped only for 512m and default</td></tr>
+<tr><td>E</td><td>OOM under 32m cap</td><td class="warn">Pass (swap off)</td><td>exit 137, <code>oom_kill</code> 1; with swap on: no kill</td></tr>
+<tr><td>F</td><td>Missing LSP / MCP binary</td><td class="pass">F2 pass</td><td>ENOENT in ~1 s; F1 N/A (plugin-only LSP)</td></tr>
+<tr><td>G</td><td>LSP happy path</td><td class="na">N/A</td><td>no LSP plugin installed</td></tr>
+<tr><td>H</td><td>MCP stdio happy path</td><td class="pass">Pass</td><td>tool returned 42; server in cgroup</td></tr>
+<tr><td>I</td><td>Search / Grep regression</td><td class="pass">Pass</td><td>same 3 matches cap on vs off</td></tr>
+<tr><td>J</td><td>False &ldquo;memory limit&rdquo; messages</td><td class="warn">J1 pass, J2 partial</td><td>no false OOM text; orphans after SIGINT</td></tr>
+<tr><td>K</td><td>Other platforms</td><td class="na">N/A</td><td>Linux only</td></tr>
+</table>
+
+<h2>2. What I did, stage by stage</h2>
+
+<h3>Setup and eligibility (stages 0 and A)</h3>
+<ul>
+<li>Backed up <code>~/.puku-cli</code>, removed the old 1.8.69 install, and installed the staging build as a normal user. <code>puku-cli --version</code> printed <code>1.8.70-staging-3</code>.</li>
+<li>A1: <code>stat -fc %T /sys/fs/cgroup/</code> gave <code>cgroup2fs</code>.</li>
+<li>A2: in a plain Kali login shell the guide's probe failed with <code>PermissionError</code> on <code>mkdir</code>. Starting a delegated scope with <code>systemd-run --user --scope -p Delegate=yes -p MemoryMax=infinity bash</code> fixed it: <code>RESULT: CAN_MIGRATE</code>.</li>
+</ul>
+
+<h3>B &mdash; Cgroup membership</h3>
+<p>Through puku-cli's Bash tool, with the cap at <code>512m</code>, both the plain and the nested <code>bash -c</code> command printed:</p>
+<pre>0::/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory</pre>
+
+<h3>C &mdash; Memory is charged to the cap</h3>
+<p>I asked puku-cli to run an 80 MB allocation for 120 seconds and watched <code>memory.current</code> from a second terminal. A one-second logger confirmed the same numbers.</p>
+<table>
+<tr><th>Phase</th><th>memory.current</th><th>cgroup.procs</th></tr>
+<tr><td>Before</td><td>8,192</td><td>empty</td></tr>
+<tr><td>During (~2 min)</td><td>88,117,248 &ndash; 88,408,064</td><td>2 PIDs</td></tr>
+<tr><td>After</td><td>86,016, then 8,192</td><td>empty</td></tr>
+</table>
+<div class="pair">
+<figure><img src="../evidence/screenshots/02-memory-current-during-run-88117248.png"><figcaption>During the run: 88,117,248 bytes (17:23:28).</figcaption></figure>
+<figure><img src="../evidence/screenshots/04-memory-current-after-run-8192.png"><figcaption>After the run: back to 8,192 (17:30:35).</figcaption></figure>
+</div>
+<figure><img src="../evidence/screenshots/01-cli-running-80mb-allocation.png"><figcaption>The CLI running the allocation through its Bash tool, with no cgroup edits and no systemd-run.</figcaption></figure>
+<figure><img src="../evidence/screenshots/03-cli-run-completed.png"><figcaption>The same command completed cleanly after about 2 minutes.</figcaption></figure>
+<p>Earlier attempts were discarded as invalid (counter read after the process had exited, an AI-service outage, a reboot that destroyed the delegated scope, and the CLI's agent trying to move processes by hand).</p>
+
+<h3>D &mdash; Environment modes</h3>
+<table>
+<tr><th>PUKU_CLI_TOOL_MEMORY_LIMIT</th><th>Contains puku-tool-memory?</th><th>Expected</th></tr>
+<tr><td>512m</td><td>yes</td><td class="pass">as expected</td></tr>
+<tr><td>off</td><td>no</td><td class="pass">as expected</td></tr>
+<tr><td>unset</td><td>no</td><td class="pass">as expected</td></tr>
+<tr><td>default (7.1 GiB RAM)</td><td>yes</td><td class="pass">as expected</td></tr>
+</table>
+
+<h3>E &mdash; OOM under a low cap</h3>
+<p>With a 32m cap and a 200 MB allocation:</p>
+<table>
+<tr><th></th><th>Swap on (7.3 GiB)</th><th>Swap off</th></tr>
+<tr><td>Outcome</td><td>command <b>completed normally</b></td><td><b>killed, exit 137</b></td></tr>
+<tr><td>memory.max</td><td>33,554,432 (32 MiB)</td><td>33,554,432</td></tr>
+<tr><td>memory.events max</td><td>693 hits</td><td>731 hits</td></tr>
+<tr><td>swap peak</td><td>186,032,128</td><td>&mdash;</td></tr>
+<tr><td>oom_kill</td><td>0</td><td>1</td></tr>
+</table>
+<figure><img src="../evidence/screenshots/05-oom-kill-0-with-swap-on.png"><figcaption>With swap on, <code>oom_kill</code> stayed at 0 even though the cap was 32 MiB.</figcaption></figure>
+<p>The cap is applied correctly. With swap on, the overflow went to swap because the tool cgroup's <code>memory.swap.max</code> is unlimited.</p>
+
+<h3>F, H, I, J</h3>
+<ul>
+<li><b>F2:</b> an MCP server pointing at <code>/no/such/mcp-binary</code> failed in about 1 s with <code>ENOENT: no such file or directory, posix_spawn</code>.</li>
+<li><b>H:</b> a minimal stdio MCP server's <code>add</code> tool returned 42; the server process was in <code>puku-tool-memory</code>.</li>
+<li><b>I:</b> a search for <code>NEEDLE_FOUND</code> returned the same three files with the cap on and off.</li>
+<li><b>J1:</b> <code>echo hello</code> exited 0 with no memory-limit message.</li>
+<li><b>J2:</b> after interrupting the CLI during <code>sleep 300</code>, no false OOM message appeared and <code>oom_kill</code> did not change, but the <code>sleep</code> processes kept running (see finding 2).</li>
+</ul>
+
+<h2>3. Findings</h2>
+<div class="finding"><b>1. With swap enabled, a low cap does not kill the tool.</b> The cap limits resident memory only; the overflow (~177 MiB) was swapped out and <code>oom_kill</code> stayed 0. With swap off the same test gave exit 137. <i>Question:</i> should the cap also bound swap (<code>memory.swap.max</code>)?</div>
+<div class="finding"><b>2. Tool processes outlived the CLI after an interrupt (needs confirming).</b> Two <code>sleep 300</code> processes and their <code>bash -c</code> wrappers stayed in <code>puku-tool-memory</code> after the CLI was sent SIGINT. This used <code>-p</code> print mode, not the interactive Esc cancel, so it needs one interactive repeat.</div>
+<h3>Guide and documentation notes</h3>
+<ul>
+<li>F1 asks for an LSP server in user/project settings, but the CLI reports LSP config is plugin-only.</li>
+<li>The A2 probe crashes with <code>PermissionError</code> on non-delegated hosts instead of printing <code>NO_DELEGATION</code>.</li>
+<li>Hosts whose login session is not delegated need <code>systemd-run --user --scope -p Delegate=yes</code>.</li>
+<li><code>puku-cli mcp list</code> shows only &ldquo;Failed to connect&rdquo;; the ENOENT reason appears only in <code>mcp doctor</code>.</li>
+<li>Test prompts should say &ldquo;no cgroup edits and no systemd-run&rdquo;; the CLI's agent otherwise tried to move processes by hand and misdiagnosed the cgroup as &ldquo;orphaned&rdquo;.</li>
+</ul>
+
+<h2>4. Not covered</h2>
+<p>G and F1 (no LSP plugin), D <code>default</code> on a low-RAM machine, section K (macOS), and long-duration leak testing.</p>
+
+<footer>Notes and raw evidence: github.com/Punih3r7/puku-cli-tool-barriers &middot; Sections H, I and J were run non-interactively with <code>puku-cli -p</code>; the rest were run by hand.</footer>
+</body></html>
