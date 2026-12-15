@@ -32,6 +32,7 @@ team's attention (see [docs/findings.md](docs/findings.md)).
 |---|---|
 | [docs/stages.md](docs/stages.md) | Stage-by-stage notes: what I ran, what I saw |
 | [docs/findings.md](docs/findings.md) | Issues, observations and caveats |
+| [docs/signoff.md](docs/signoff.md) | The guide's sign-off table, filled in |
 | [report/Puku-CLI-QA-Report.pdf](report/Puku-CLI-QA-Report.pdf) | PDF overview with screenshots |
 | [evidence/screenshots/](evidence/screenshots) | Terminal screenshots |
 | [evidence/logs/](evidence/logs) | Raw 1-second `memory.current` log for section C |
@@ -55,6 +56,22 @@ python3 -c "import time; b=bytearray(80*1024*1024); b[0]=1; time.sleep(120)"
 ```
 
 `memory.current` should rise to about 88 MB and `cgroup.procs` should list the process.
+
+## Observed vs inferred
+
+- **Observed directly:** cgroup paths, `memory.current` values, exit codes (137), `oom_kill`
+  counters, ENOENT messages, and the MCP tool result. Each is backed by a screenshot, log, or the
+  exact command in [docs/stages.md](docs/stages.md).
+- **Inferred, not proven:** that swap absorbed the overflow when swap was on (supported by
+  `memory.swap.peak`, but I did not test alternative explanations); that the leftover `sleep`
+  processes would also survive an interactive cancel (not yet tested).
+- **Single runs:** timing comparisons (section I) were one run each and are indicative only.
+
+## Limits
+
+No LSP plugin, no macOS, no low-RAM host, no long-duration leak run. See
+[docs/findings.md](docs/findings.md) for the full list and [docs/signoff.md](docs/signoff.md) for the
+filled-in sign-off table.
 
 ## How the testing was done
 
