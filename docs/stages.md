@@ -1,125 +1,94 @@
-# Stage-by-stage testing notes
+# Stage notes
 
-Release under test: `puku-cli --version` → `1.8.70-staging-3 (puku-cli)`.
+Release under test: `puku-cli --version` → `1.8.70-staging-3 (puku-cli)`. Raw records referred to as
+`ID` live in [`../evidence/raw/ID.txt`](../evidence/raw).
 
-## Stage 0: Clean install
+## Setup
 
-1. Found the old build (1.8.69) with `puku-cli --version`.
-2. Backed up config: `cp -r ~/.puku-cli ~/.puku-cli.bak`.
-3. Removed the symlink `/usr/local/bin/puku-cli` (it pointed into
-   `~/.local/share/puku-cli/versions/1.8.69`) and the old `~/.local/share/puku-cli` and
-   `~/.puku-cli` folders. Some files were root-owned from the earlier install, so `sudo rm -rf`
-   was needed.
-4. Installed as a normal user:
-   `curl -fsSL https://puku-cli.pkgs.puku.sh/install.sh | PUKU_VERSION=v1.8.70-staging-3 bash`
-5. Declined the optional sandbox host packages (bubblewrap, socat, ripgrep); not needed for the
-   cgroup tests.
-6. Verified: version prints `1.8.70-staging-3`; symlink points to `versions/1.8.70-staging-3`.
+1. Backed up `~/.puku-cli`, removed the 1.8.69 install (a symlink in `/usr/local/bin` into
+   `~/.local/share/puku-cli`; some files were root-owned so `sudo rm -rf` was needed), and installed the
+   staging build as a normal user. Version check: `1.8.70-staging-3`.
+2. Declined the optional sandbox host packages (not needed here).
 
-## Stage A: Host eligibility
+## A. Host eligibility
 
-- **A1:** `stat -fc %T /sys/fs/cgroup/` → `cgroup2fs`.
-- **A2 (plain login shell):** the guide's probe crashed with
-  `PermissionError: [Errno 13]` on `probe.mkdir()`, meaning no delegation for this user.
-- **A2 (after `systemd-run --user --scope -p Delegate=yes -p MemoryMax=infinity bash`):**
-  `RESULT: CAN_MIGRATE`. All sections became testable.
-- Tip: run the lines one at a time. Pasting them together loses the lines after `systemd-run`.
+- `stat -fc %T /sys/fs/cgroup/` → `cgroup2fs`.
+- The guide's probe crashed with `PermissionError` on `mkdir` in a login shell. In any user scope it printed
+  `CAN_MIGRATE`; with or without `Delegate=yes` (`A2-probe-login`, `-app`, `-deleg`). `Delegate=yes` is not needed.
+- **A3 (debug log):** `tool cgroup: …/puku-tool-memory limit=536870912 bytes` appears on the first tool spawn
+  (`A3-debug-log-cgroup-lines`).
 
-## Stage B: Shell cgroup membership
+## B. Shell cgroup membership
 
-Run through puku-cli's Bash tool with `PUKU_CLI_TOOL_MEMORY_LIMIT=512m`:
+Through the CLI's Bash tool with `512m`, the plain and the nested `bash -c` command both printed
+`…/app.slice/puku-tool-memory`. (In my own shell the same command shows my scope, as expected.)
 
-```
-python3 -c "print(open('/proc/self/cgroup').read().strip())"
-bash -c 'python3 -c "print(open(\"/proc/self/cgroup\").read().strip())"'
-```
+## C. Memory is charged
 
-Both print `0::/user.slice/user-1000.slice/user@1000.service/app.slice/puku-tool-memory`.
-Running the same commands in my own shell (not through puku-cli) shows my delegated scope
-instead, which is expected. Only processes Puku spawns are moved. **Pass.**
-
-## Stage C: Memory is charged to the cap
-
-80 MB allocation for 120 s through the Bash tool, with `memory.current` watched from a second
-terminal and logged once a second (`evidence/logs/section-c-memory-current-log.txt`):
+80 MB allocation for 120 s; counter read from a second terminal and logged each second
+(`evidence/logs/section-c-memory-current-log.txt`):
 
 | Phase | `memory.current` | `cgroup.procs` |
 |---|---|---|
-| Before | 8,192 | empty |
-| During (~2 min) | 88,117,248 – 88,408,064 | two PIDs |
-| After | 86,016, then 8,192 | empty |
+| before | 8,192 | empty |
+| during | 88,117,248 – 88,408,064 | two PIDs |
+| after | 86,016, then 8,192 | empty |
 
-In the raw log, the `pypid` and `pycg` columns are always empty or `-`: my process matcher could not
-see the Python process, so ignore them. The `mem=` and `procs=` columns are the evidence.
+The `pypid`/`pycg` columns in that log are empty because my matcher could not see the process; ignore them.
+Earlier attempts were discarded: counter read after exit, an AI-service outage, a reboot that removed my
+scope, and the CLI's agent trying to move processes by hand.
 
-The jump is about 84 MiB, which matches the 80 MB buffer plus interpreter overhead. The process was
-placed in the cgroup automatically with no manual cgroup edits. **Pass.**
-Screenshots: `02-…88117248`, `04-…8192`.
+## D. Environment modes
 
-Earlier attempts were not valid and are not counted: one read the counter only after the process
-had exited, one was during an API 500 outage, one ran after a reboot had destroyed the delegated
-scope, and one was derailed when the CLI's agent tried to move processes by hand.
+`512m` and `default` (7.1 GiB RAM) → `puku-tool-memory`; `off` and unset → parent scope.
 
-## Stage D: Environment modes
+Extra: `default` applied `memory.max` = **5,483,859,968** on a host with MemTotal 7,631,343,616, which is exactly
+MemTotal − 2 GiB (2,147,483,648). That rule is inferred from this one host. `DEFAULT`, `Off` and `OFF` behave like
+`default` and `off`, so the keywords are case-insensitive (`CV-mode-*`).
 
-Each in a delegated shell, same cgroup print command as B:
+## E. OOM under a 32m cap
 
-| `PUKU_CLI_TOOL_MEMORY_LIMIT` | Cgroup line | Result |
+With swap on the 200 MB allocation finished and `oom_kill` stayed 0 (swap peak 186,032,128). With swap off it
+was killed with exit 137 and `oom_kill` went 0 → 1. See finding 4.
+
+## F. Missing binary
+
+- **F1 (LSP, via a mock plugin):** failure is only in the debug log, 26 ms after the start line, and carries a
+  wrapper fragment (`F1-lsp-missing-binary`, `F1-lsp-missing-binary-debuglog`).
+- **F2 (MCP):** `mcp list` → `✗ Failed to connect` in 0.99 s; `mcp doctor` → `ENOENT … posix_spawn` in 1.0 s.
+
+## G. LSP happy path
+
+A 40-line mock language server in a project plugin ([`fixtures/mock-lsp`](../fixtures/mock-lsp)) records its own
+cgroup on start. Capped at `512m` it recorded `…/puku-tool-memory`; the uncapped control recorded the parent
+`run-….scope` (`G-lsp-capped-512m`, `G-lsp-control-unset`).
+
+## H. MCP happy path
+
+A minimal stdio MCP server's `add` tool returned `42` for 17 + 25, and the server process was in
+`puku-tool-memory`.
+
+## I. Search regression
+
+Same prompt with the cap on and off returned the same three files; one run each, so timing is indicative only.
+Grep count mode over 300 files returned 300 twice (`GR-count-mode-300-files`).
+
+## J. False messages and cancel
+
+- `echo hello` → exit 0, no memory-limit text.
+- Esc cancel of `sleep` in the interactive CLI: 3 of 3 clean (`J2-esc-cancel-run2/3` recorded).
+- SIGINT to the whole `-p` process: 3 of 3 orphans, still inside the cap (`J2-sigint-edge-run1..3`).
+
+## Extra experiments (not in the guide)
+
+| ID | Experiment | Result |
 |---|---|---|
-| `512m` | `…/puku-tool-memory` | Pass |
-| `off` | `…/run-…scope` (no `puku-tool-memory`) | Pass |
-| unset | `…/run-…scope` (no `puku-tool-memory`) | Pass |
-| `default` (7.1 GiB RAM) | `…/puku-tool-memory` | Pass |
-| `default` on a small VM (<3 GiB) | not tested | N/A |
+| `LC-*` | launch contexts × limit | cap applies only under a user scope with a valid value ([launch-context.md](launch-context.md)) |
+| `CV-*` | limit syntax | units and bytes work; `50%`, `abc`, `0` disable the cap (finding 3) |
+| `CS-*`, `CS2-*` | two concurrent sessions | the later session rewrites the limit (finding 1) |
+| `DT-detached-children` | `setsid sleep` and `nohup sleep` through the Bash tool | both inside `puku-tool-memory`; both outlive the CLI |
+| `SW-*` | 50 / 300 / 700 MiB under 512 MiB | counters track; 700 MiB runs with ~514 MiB in swap (finding 4) |
 
-## Stage E: OOM under a low cap
-
-`PUKU_CLI_TOOL_MEMORY_LIMIT=32m`, then a 200 MB allocation.
-
-- **Swap on (7.3 GiB):** the command **finished normally**. `memory.max` = 33,554,432,
-  `memory.events` `max` = 693, `memory.swap.peak` = 186,032,128, but `oom_kill` = 0. Pages were
-  swapped out instead of the process being killed. (Screenshot `05`.)
-- **Swap off (`sudo swapoff -a`):** the command was killed with **exit 137**. `oom_kill` went
-  0 → 1 and `oom` = 1. This confirms the cap triggers a real cgroup OOM kill.
-- Swap was turned back on afterwards (`sudo swapon -a`).
-
-## Stage F: Missing binary
-
-- **F2 (MCP):** `.mcp.json` pointing at `/no/such/mcp-binary`, run with the cap on.
-  `puku-cli mcp list` → `✗ Failed to connect` in **0.99 s**.
-  `puku-cli mcp doctor broken-mcp` → `ENOENT: no such file or directory, posix_spawn
-  '/no/such/mcp-binary'` in **1.0 s**. **Pass.**
-- **F1 (LSP):** N/A. The CLI reports that LSP servers are configured only through plugins
-  (`<plugin>/.lsp.json` or `plugin.json` → `lspServers`), so the guide's "user/project settings"
-  step cannot be followed.
-
-## Stage G: LSP happy path
-
-N/A: no LSP plugin installed.
-
-## Stage H: MCP happy path
-
-Wrote a minimal stdio MCP server with an `add` tool and ran
-`puku-cli -p … "Call the add tool … a=17 b=25"` with the cap on. Result `42`. The server's
-`/proc/self/cgroup` was `…/app.slice/puku-tool-memory`. **Pass.**
-
-## Stage I: Search regression
-
-Same prompt (find files containing `NEEDLE_FOUND`) with the cap on and off: both returned the same
-three files. 8.3 s vs 6.5 s, which is within model-latency noise on a single run. **Pass.**
-
-## Stage J: False "memory limit" messages
-
-- **J1:** `echo hello` → `hello`, `exit=0`, tool in `puku-tool-memory`, no memory-limit text. **Pass.**
-- **J2 (interactive, the guide's method):** ran the CLI in a terminal with the cap on, asked it to
-  run `sleep 300` (process confirmed in `puku-tool-memory`), then pressed **Esc**. The CLI showed
-  `Interrupted · What should puku-cli do instead?`, with no memory-limit or OOM wording. No
-  `sleep 300` remained, `cgroup.procs` was empty, and `oom_kill` stayed at 1 (the earlier kill from
-  stage E). **Pass.**
-- **J2 (edge case, `-p` print mode):** sending SIGINT to the whole CLI process while `sleep 300`
-  ran left the `sleep` processes and their bash wrappers running inside `puku-tool-memory` after
-  the CLI exited (killed manually). No false OOM message appeared. See findings.
-
-## Stage K: Other platforms
+## K. Other platforms
 
 N/A: Linux only.

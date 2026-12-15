@@ -3,25 +3,27 @@
 **Release version tested:** `1.8.70-staging-3 (puku-cli)`
 
 **OS / RAM / A2 result:** Kali Linux (native), kernel 7.2.15, 7.1 GiB RAM, 7.3 GiB swap /
-`CAN_MIGRATE` (after `systemd-run --user --scope -p Delegate=yes`; `PermissionError` in a plain login shell)
+`CAN_MIGRATE` under any user systemd scope; `NO_DELEGATION` in a plain login shell
 
-**Tester / date:** Punish3r7 / December 14–15, 2026
+**Tester:** Punish3r7
 
 | Section | Pass | Fail | N/A | Qualifier |
 |---|---|---|---|---|
-| A Host eligibility | ✓ | | | needed a delegated scope |
+| A Host eligibility | ✓ | | | any user scope works; login shell does not. A3 log line found |
 | B Shell cgroup membership | ✓ | | | plain and nested |
 | C memory.current charging | ✓ | | | 8,192 → ~88.1 MB → 8,192 |
-| D Env modes | ✓ | | | `default` tested at 7.1 GiB only |
-| E OOM + messaging | ✓ | | | **passes only with swap off**; with swap on, no kill. Error wording not captured from the CLI itself |
-| F Missing LSP/MCP | ✓ (F2) | | F1 | F2 via `mcp list` / `mcp doctor`, not the `/mcp` screen |
-| G LSP happy | | | ✓ | no LSP plugin installed |
-| H MCP happy | ✓ | | | self-written minimal stdio server, run with `-p` |
-| I Search regression | ✓ | | | single run each; timing is indicative only |
-| J False OOM messaging | ✓ | | | J1 and J2 (interactive Esc). Separate edge case: SIGINT to the whole CLI in `-p` mode leaves orphans |
+| D Env modes | ✓ | | | `default` tested at 7.1 GiB only (applied MemTotal − 2 GiB = 5,483,859,968 B). Invalid values (`50%`, `abc`, `0`) disable the cap silently |
+| E OOM + messaging | ✓ | | | **passes only with swap off**; with swap on, no kill. Error wording from the CLI itself not captured |
+| F Missing LSP/MCP | ✓ | | | F1 via a mock plugin, error visible only in the debug log; F2 via `mcp list` / `mcp doctor` |
+| G LSP happy | ✓ | | | mock language server, with an uncapped control |
+| H MCP happy | ✓ | | | self-written stdio server |
+| I Search regression | ✓ | | | single run each; timing indicative. Count mode over 300 files correct |
+| J False OOM messaging | ✓ | | | J1 and J2 (Esc, 3 of 3). `-p` + SIGINT leaves orphans (3 of 3) |
 | K Other platforms | | | ✓ | Linux only |
 
 **Notes / blockers:**
-- Finding 1: with swap on, a 32m cap does not kill the tool (`memory.swap.max` unlimited).
-- Finding 2 (Low): `sleep 300` processes survived SIGINT sent to the whole CLI in `-p` mode. Not seen with the interactive Esc cancel.
+- Findings 1–5 in [findings.md](findings.md): shared-cgroup, silent-disable, bad-value, swap-overflow,
+  sigint-orphans. None blocks the feature working on an eligible launch, but findings 1–3 mean the operator
+  is not told when the cap is not what they set.
 - Transient `API Error 500` and a required `/login` during testing; unrelated to the feature.
+- `swapoff` / `swapon` used once to reach the OOM path; swap restored afterwards.

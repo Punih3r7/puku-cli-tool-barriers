@@ -1,81 +1,106 @@
 # puku-cli-tool-barriers
 
-QA notes and evidence for **Puku CLI v1.8.70-staging-3**, tool-subprocess memory cgroup (issue **#558**).
+Hands-on QA of the **tool-subprocess memory cap** in **Puku CLI v1.8.70-staging-3** (issue #558):
+does `PUKU_CLI_TOOL_MEMORY_LIMIT` really fence in the processes the CLI starts for Bash, LSP and MCP?
 
-- **Tested:** December  2026
-- **Host:** Kali Linux (native, not WSL), kernel 7.2.15, 7.1 GiB RAM, 7.3 GiB swap, cgroup v2
-- **Guide followed:** "QA: Memory cgroup (issue #558)", sections A–L
+- **Host:** Kali Linux (native), kernel 7.2.15, 7.1 GiB RAM, 7.3 GiB swap, cgroup v2
+- **Guide followed:** "QA: Memory cgroup (issue #558)", sections A–L, plus extra experiments (below)
+- **Every claim here points at a file in [`evidence/`](evidence/)** (screenshots, a 1 Hz log, or a raw
+  command record). Anything I did not observe directly is marked as inferred.
 
-## Overall result: PASS, with notes
+## Verdict: the cap works, but only under conditions the CLI does not tell you about
 
-The tool cgroup `puku-tool-memory` is created and populated automatically, charges memory
-correctly, and kills the process (exit 137) when the cap is exceeded. Two behaviours need the
-team's attention (see [docs/findings.md](docs/findings.md)).
+When `puku-cli` runs under a systemd **user** scope and the variable holds a valid size, every tool
+process (shell, nested shell, detached child, MCP server, language server) lands in
+`…/app.slice/puku-tool-memory`, its memory is charged there, and a runaway is OOM-killed with exit 137.
+All of the following were measured, not assumed.
+
+### What can go wrong (details in [docs/findings.md](docs/findings.md))
+
+| Finding | Severity | One-line evidence |
+|---|---|---|
+| **shared-cgroup**: every session of a user shares one cgroup, and the last session to start rewrites the limit of the others, even while they run | Medium | a session started at 512m ended at **64m**; a 64m session was raised to **1g** by a later session (`CS-*`, `CS2-*`) |
+| **silent-disable**: if the CLI is not under `user@.service` (e.g. a plain login session) the cap is switched off with no warning in normal output | Medium | tool stayed in `session-2.scope`; debug log says `tool cgroup: disabled (EACCES …)` (`LC-login-512m`, `A3-…`) |
+| **bad-value**: `50%`, `abc` and `0` also disable the cap silently | Medium | `memory.max=max` for all three (`CV-*`) |
+| **swap-overflow**: with swap on, the cap throttles and swaps instead of killing | Low–Medium | 700 MiB under a 512 MiB cap finished with 514 MiB in swap and no kill; with swap off the same limit killed (exit 137) (`SW-*`, stage E) |
+| **sigint-orphans**: killing the whole CLI (`-p` mode, SIGINT) leaves the running tool and its wrapper behind (still inside the cap) | Low | 3 of 3 runs (`J2-sigint-edge-*`); the interactive Esc cancel left nothing, 3 of 3 (`J2-esc-cancel-*`) |
+
+Smaller observations: the shared cgroup is never removed and keeps the last limit; LSP spawn errors are
+shown only in the debug log and carry an internal wrapper fragment; one spawn-time "pid is not in the
+cgroup" debug warning appeared although the tool did end up inside it.
+
+## Results against the guide
 
 | Section | What | Result |
 |---|---|---|
-| A | Host eligibility (cgroup v2 + delegation) | Pass (needed a delegated `systemd-run` scope) |
-| B | Shell and nested shell inside `puku-tool-memory` | Pass |
-| C | `memory.current` is charged | Pass (8 KB → ~88 MB → 8 KB) |
-| D | Env modes: `512m`, `off`, unset, `default` | Pass (all four) |
-| E | OOM under a 32m cap | Pass with swap off; **no kill with swap on** |
-| F | Missing LSP/MCP binary | F2 pass (~1 s, ENOENT); F1 N/A |
-| G | LSP happy path | N/A (no LSP plugin installed) |
-| H | MCP stdio happy path | Pass |
-| I | Search/Grep regression | Pass |
-| J | False "memory limit" messages | Pass (J1, J2 via Esc); `-p` SIGINT edge case in findings |
+| A | Host eligibility, delegation, log line | Pass. `cgroup2fs`; `CAN_MIGRATE` under any user scope; log line `tool cgroup: …limit=…` found |
+| B | Shell and nested shell | Pass |
+| C | `memory.current` is charged | Pass: 8 KB → ~88 MB → 8 KB |
+| D | `512m`, `off`, unset, `default` | Pass (all four); `default` = MemTotal − 2 GiB here, keywords case-insensitive |
+| E | OOM under 32m | Pass **with swap off**; with swap on no kill |
+| F | Missing binary | F1 (LSP) pass, error in debug log only; F2 (MCP) pass in ~1 s |
+| G | LSP happy path | Pass with a mock language server plugin |
+| H | MCP happy path | Pass |
+| I | Search regression | Pass (Grep count mode also checked) |
+| J | False "memory limit" messages | Pass |
 | K | Other platforms | N/A (Linux only) |
+
+## Beyond the guide
+
+| ID prefix | Experiment |
+|---|---|
+| `LC-` | same probe from four launch contexts × limit set/unset |
+| `A2-probe-` | delegation probe per launch context |
+| `CV-` | limit syntax: units, bytes, percentages, junk |
+| `CS-`, `CS2-` | two concurrent sessions with different limits (both directions) |
+| `DT-` | detached children (`setsid`, `nohup`) |
+| `SW-` | allocation sweep 50 / 300 / 700 MiB under a 512 MiB cap |
+| `J2-` | Esc cancel and SIGINT edge case, repeated |
+| `G-`, `F1-` | mock language server: placement, control, missing binary |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| [docs/stages.md](docs/stages.md) | Stage-by-stage notes: what I ran, what I saw |
-| [docs/findings.md](docs/findings.md) | Issues, observations and caveats |
+| [docs/launch-context.md](docs/launch-context.md) | The launch-context matrix and how to tell which you are in |
+| [docs/findings.md](docs/findings.md) | The findings above in full, with reproduction steps |
+| [docs/stages.md](docs/stages.md) | Chronological notes for sections A–K and the extra experiments |
 | [docs/signoff.md](docs/signoff.md) | The guide's sign-off table, filled in |
+| [docs/evidence-index.md](docs/evidence-index.md) | Which file proves which claim |
 | [report/Puku-CLI-QA-Report.pdf](report/Puku-CLI-QA-Report.pdf) | PDF overview with screenshots |
-| [evidence/screenshots/](evidence/screenshots) | Terminal screenshots |
-| [evidence/logs/](evidence/logs) | Raw 1-second `memory.current` log for section C |
-| [scripts/](scripts) | Delegation probe, cgroup logger, delegated-shell setup |
+| [evidence/](evidence/) | `screenshots/`, `logs/` (1 Hz section C log), `raw/` (one record per command) |
+| [scripts/](scripts/) | `capture.sh` (evidence recorder), `in_context.sh`, `ask.sh`, probes, tmux driver |
+| [fixtures/mock-lsp/](fixtures/mock-lsp/) | The mock language server plugin |
 
-## Reproduce the core test (section C)
-
-Run each line on its own. See [scripts/setup_delegated_shell.md](scripts/setup_delegated_shell.md).
+## Reproduce the headline result in a few commands
 
 ```bash
-systemd-run --user --scope -p Delegate=yes -p MemoryMax=infinity bash
-python3 scripts/a2_probe.py          # RESULT: CAN_MIGRATE
+systemd-run --user --scope bash            # any user scope works; Delegate=yes is not needed
 export PUKU_CLI_TOOL_MEMORY_LIMIT=512m
-puku-cli
+puku-cli -p --allowedTools "Bash" -- 'Use the Bash tool to run exactly: cat /proc/self/cgroup'
+# expect: …/app.slice/puku-tool-memory
 ```
 
-In a second terminal, start `scripts/cgroup_logger.sh`, then ask puku-cli to run:
-
-```
-python3 -c "import time; b=bytearray(80*1024*1024); b[0]=1; time.sleep(120)"
-```
-
-`memory.current` should rise to about 88 MB and `cgroup.procs` should list the process.
-
-## Observed vs inferred
-
-- **Observed directly:** cgroup paths, `memory.current` values, exit codes (137), `oom_kill`
-  counters, ENOENT messages, and the MCP tool result. Each is backed by a screenshot, log, or the
-  exact command in [docs/stages.md](docs/stages.md).
-- **Inferred, not proven:** that swap absorbed the overflow when swap was on (supported by
-  `memory.swap.peak`, but I did not test alternative explanations); the cause of the leftover `sleep`
-  processes after SIGINT (seen only when the whole CLI is killed; not seen with the Esc cancel).
-- **Single runs:** timing comparisons (section I) were one run each and are indicative only.
-
-## Limits
-
-No LSP plugin, no macOS, no low-RAM host, no long-duration leak run. See
-[docs/findings.md](docs/findings.md) for the full list and [docs/signoff.md](docs/signoff.md) for the
-filled-in sign-off table.
+Run the same `puku-cli -p` line from a plain login shell and the path stays in `session-N.scope`.
 
 ## How the testing was done
 
-Sections A–E and the setup were run by hand in the terminal. F2 (`puku-cli mcp list` / `mcp doctor`),
-H, I and J1 were run non-interactively (`puku-cli -p`) from inside delegated scopes with the cap
-set. J2 was run in an interactive session driven through `tmux`, with a real Esc keypress.
-Where this differs from the guide's wording, the stage notes say so.
+I ran the guide's sections A–E and the setup by hand in a terminal. The extra experiments, F, G, H, I,
+J1 and the repeated J2 runs were scripted: `puku-cli -p` for single turns and a `tmux`-driven
+interactive session for the Esc cancel. `scripts/capture.sh` stores the command, exit status, duration
+and output of each scripted run in `evidence/raw/`. Each scripted turn costs a small amount of
+model usage, and model wording is not treated as evidence, only the cgroup counters and files.
+
+## Observed vs inferred
+
+- **Observed:** every cgroup path, counter, exit code and file content quoted in these notes.
+- **Inferred:** that the CLI starts tools through a shell wrapper that joins the cgroup before `exec`
+  (suggested by the error text `…/puku-tool-memory: 1: exec: … not found`); that overflow went to swap
+  because `memory.swap.max` is unlimited (supported by `memory.swap.current`, no other cause tested).
+- **Single observations:** the spawn-time "pid is not in the cgroup" warning, and all timings.
+
+## Limits
+
+One host and one distribution; no macOS, no WSL, no low-RAM machine; only a self-written mock language
+server and a self-written MCP server; no long-duration leak run; `swapoff`/`swapon` was used once to reach
+the OOM path.
