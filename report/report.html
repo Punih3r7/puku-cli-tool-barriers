@@ -24,14 +24,16 @@ pre { background: #101820; color: #e6edf3; padding: 8px 10px; border-radius: 5px
 figure { margin: 10px 0; break-inside: avoid; }
 figure img { width: 100%; border: 1px solid var(--line); border-radius: 4px; }
 figcaption { font-size: 9pt; color: var(--mute); margin-top: 3px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.pair figure { margin: 0; }
+figure img { display: block; }
 ul { margin: 4px 0 4px 18px; padding: 0; } li { margin: 2px 0; }
 .finding { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 4px; padding: 6px 12px; margin: 8px 0; break-inside: avoid; }
 footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px solid var(--line); padding-top: 6px; }
 </style></head><body>
 
 <h1>Puku CLI v1.8.70-staging-3 &mdash; QA Report</h1>
-<p class="sub">Tool-subprocess memory cgroup &middot; issue #558 &middot; Tested December 14&ndash;15, 2026</p>
+<p class="sub">Tool-subprocess memory cgroup &middot; issue #558</p>
 
 <div class="meta">
 <div><b>Release:</b> 1.8.70-staging-3 (puku-cli)</div>
@@ -82,8 +84,8 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <tr><td>After</td><td>86,016, then 8,192</td><td>empty</td></tr>
 </table>
 <div class="pair">
-<figure><img src="../evidence/screenshots/02-memory-current-during-run-88117248.png"><figcaption>During the run: 88,117,248 bytes (17:23:28).</figcaption></figure>
-<figure><img src="../evidence/screenshots/04-memory-current-after-run-8192.png"><figcaption>After the run: back to 8,192 (17:30:35).</figcaption></figure>
+<figure><img src="../evidence/screenshots/02-memory-current-during-run-88117248.png"><figcaption>During the run: 88,117,248 bytes.</figcaption></figure>
+<figure><img src="../evidence/screenshots/04-memory-current-after-run-8192.png"><figcaption>After the run: back to 8,192.</figcaption></figure>
 </div>
 <figure><img src="../evidence/screenshots/01-cli-running-80mb-allocation.png"><figcaption>The CLI running the allocation through its Bash tool, with no cgroup edits and no systemd-run.</figcaption></figure>
 <figure><img src="../evidence/screenshots/03-cli-run-completed.png"><figcaption>The same command completed cleanly after about 2 minutes.</figcaption></figure>
@@ -109,7 +111,7 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <tr><td>oom_kill</td><td>0</td><td>1</td></tr>
 </table>
 <figure><img src="../evidence/screenshots/05-oom-kill-0-with-swap-on.png"><figcaption>With swap on, <code>oom_kill</code> stayed at 0 even though the cap was 32 MiB.</figcaption></figure>
-<p>The cap is applied correctly. With swap on, the overflow went to swap because the tool cgroup's <code>memory.swap.max</code> is unlimited.</p>
+<p>The cap is applied correctly. With swap on, the overflow went to swap, most likely because the tool cgroup's <code>memory.swap.max</code> is unlimited (inferred from the swap-peak counter, not tested separately).</p>
 
 <h3>F, H, I, J</h3>
 <ul>
@@ -135,5 +137,5 @@ footer { margin-top: 24px; color: var(--mute); font-size: 8.5pt; border-top: 1px
 <h2>4. Not covered</h2>
 <p>G and F1 (no LSP plugin), D <code>default</code> on a low-RAM machine, section K (macOS), and long-duration leak testing.</p>
 
-<footer>Notes and raw evidence: github.com/Punih3r7/puku-cli-tool-barriers &middot; Sections H, I and J were run non-interactively with <code>puku-cli -p</code>; the rest were run by hand.</footer>
+<footer>Notes and raw evidence: github.com/Punih3r7/puku-cli-tool-barriers &middot; F2 (<code>puku-cli mcp list/doctor</code>), H, I and J1 were run non-interactively (<code>puku-cli -p</code>); J2 was run in an interactive session driven through <code>tmux</code>; the rest were run by hand in the terminal.</footer>
 </body></html>

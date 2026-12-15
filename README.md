@@ -2,7 +2,7 @@
 
 QA notes and evidence for **Puku CLI v1.8.70-staging-3**, tool-subprocess memory cgroup (issue **#558**).
 
-- **Tested:** December 14–15, 2026
+- **Tested:** December  2026
 - **Host:** Kali Linux (native, not WSL), kernel 7.2.15, 7.1 GiB RAM, 7.3 GiB swap, cgroup v2
 - **Guide followed:** "QA: Memory cgroup (issue #558)", sections A–L
 
@@ -75,6 +75,7 @@ filled-in sign-off table.
 
 ## How the testing was done
 
-Sections A–F2 and the interactive parts of B–E were run by hand in the terminal. Sections H, I and
-J were run non-interactively with `puku-cli -p` from inside delegated scopes, with the cap set.
-Where that differs from the guide (for example J2), it is noted in the stage notes.
+Sections A–E and the setup were run by hand in the terminal. F2 (`puku-cli mcp list` / `mcp doctor`),
+H, I and J1 were run non-interactively (`puku-cli -p`) from inside delegated scopes with the cap
+set. J2 was run in an interactive session driven through `tmux`, with a real Esc keypress.
+Where this differs from the guide's wording, the stage notes say so.

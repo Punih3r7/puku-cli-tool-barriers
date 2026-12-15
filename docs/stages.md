@@ -49,6 +49,9 @@ terminal and logged once a second (`evidence/logs/section-c-memory-current-log.t
 | During (~2 min) | 88,117,248 – 88,408,064 | two PIDs |
 | After | 86,016, then 8,192 | empty |
 
+In the raw log, the `pypid` and `pycg` columns are always empty or `-`: my process matcher could not
+see the Python process, so ignore them. The `mem=` and `procs=` columns are the evidence.
+
 The jump is about 84 MiB, which matches the 80 MB buffer plus interpreter overhead. The process was
 placed in the cgroup automatically with no manual cgroup edits. **Pass.**
 Screenshots: `02-…88117248`, `04-…8192`.
